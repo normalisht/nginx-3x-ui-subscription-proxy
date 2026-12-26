@@ -55,6 +55,18 @@ Both profiles allow direct access to local networks. The `IPOnDemand` strategy r
 
 Prefixes work independently of `ROUTING_ENABLED`. The proxy replaces routing rules and DNS servers before merging, preserving outbounds, balancers and loopback failover. Each configuration needs a tagged VPN outbound or balancer and a tagged `freedom` outbound. Unsupported configurations are skipped. Unprefixed sources keep their rules. With at least one profile enabled, the response is always an array.
 
+### Automatic server selection
+
+The proxy groups standalone servers from `selective` sources by the country flag in each name. Servers without an unambiguous flag, chained connections, provider balancers, unprefixed sources and `full` sources stay in the original list and are excluded from groups.
+
+1. **⚡ Авто** and the country profiles using `selective` rules appear first.
+2. All original profiles follow in their existing order.
+3. **🌐 Авто · Весь трафик** and the 🌐 country profiles appear last. They send all internet traffic through the VPN, including the mobile carrier allowlist. Only local networks use a direct connection.
+
+Each country group includes all eligible connections for that country. Both global profiles use two connections per country in source order, preferring different addresses. If only one address is available, the proxy includes a second distinct configuration when available.
+
+In the active profile, the client measures latency using `burstObservatory`. For new connections, `leastPing` picks the available server with the lowest latency. The first VPN server in the group serves as the fallback when no successful measurements are available.
+
 ### Automatic GeoIP and GeoSite downloads
 
 When at least one URL has a prefix, the proxy sends a shared `NormanProject` profile in the `routing` HTTP header. It includes `Geoipurl` and `Geositeurl` from [routing.json](routing.json) and the `geoip:` and `geosite:` categories from the configured profiles. When importing the subscription, the client downloads both files directly from those URLs (Runet Freedom by default). Each server keeps its own rules in the JSON body.

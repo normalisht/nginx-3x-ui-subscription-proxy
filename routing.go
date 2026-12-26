@@ -125,6 +125,17 @@ func (p routingProfile) apply(server map[string]any) error {
 		routing = map[string]any{}
 		server["routing"] = routing
 	}
+	p.setRules(server, routing, e)
+	if p.full {
+		name, _ := server["remarks"].(string)
+		if !strings.HasPrefix(name, "🛡") {
+			server["remarks"] = strings.TrimSpace("🛡️ " + name)
+		}
+	}
+	return nil
+}
+
+func (p routingProfile) setRules(server, routing map[string]any, e exits) {
 	dns, _ := server["dns"].(map[string]any)
 	if dns == nil {
 		dns = map[string]any{}
@@ -155,13 +166,8 @@ func (p routingProfile) apply(server map[string]any) error {
 	routing["domainStrategy"] = "IPOnDemand"
 	if p.full {
 		rules = append(rules, e.proxy.rule("network", "tcp,udp"))
-		name, _ := server["remarks"].(string)
-		if !strings.HasPrefix(name, "🛡") {
-			server["remarks"] = strings.TrimSpace("🛡️ " + name)
-		}
 	} else {
 		rules = append(rules, e.direct.rule("network", "tcp,udp"))
 	}
 	routing["rules"] = rules
-	return nil
 }
