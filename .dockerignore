@@ -1,6 +1,8 @@
-# В образ попадают только исходники и routing.json.
+# В образ попадают только исходники и файлы маршрутизации.
 *
 !go.mod
 !go.sum
 !*.go
 !routing.json
+!routing/selective.json
+!routing/full.json

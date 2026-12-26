@@ -2,7 +2,9 @@ package main
 
 import (
 	"errors"
+	"fmt"
 	"net/http"
+	"net/url"
 	"regexp"
 	"strings"
 )
@@ -18,6 +20,9 @@ type config struct {
 	Servers []string
 	// External — готовые ссылки сторонних подписок, запрашиваются как есть.
 	External []string
+	// По позиции источника: одна ссылка может использоваться с разными правилами.
+	Profiles   map[int]routingProfile
+	GeoProfile geoProfile
 	// ExternalHeaders — заголовки, с которыми запрашиваются External (имитация обычного VPN-клиента).
 	ExternalHeaders http.Header
 	// Routing — добавлять в подписку строки со ссылкой на routing.json (ROUTING_ENABLED=1).
@@ -43,6 +48,7 @@ func loadConfig(getenv func(string) string) (config, error) {
 		AllowedIDs:      strings.Fields(getenv("ALLOWED_IDS")),
 		Servers:         strings.Fields(getenv("SERVERS")),
 		External:        strings.Fields(getenv("EXTERNAL_SUBSCRIPTIONS")),
+		Profiles:        make(map[int]routingProfile),
 		ExternalHeaders: parseHeaders(getenv("EXTERNAL_SUBSCRIPTION_HEADERS")),
 		Routing:         getenv("ROUTING_ENABLED") == "1",
 		JSON:            getenv("EXTERNAL_SUBSCRIPTIONS_JSON") == "1",
@@ -57,6 +63,31 @@ func loadConfig(getenv func(string) string) (config, error) {
 		c.Sub = "sub"
 	}
 	var errs []error
+	for i, entry := range c.External {
+		name, address, ok := strings.Cut(entry, "|")
+		if !ok || strings.Contains(name, "://") {
+			continue
+		}
+		if !c.JSON {
+			return config{}, errors.New("профили маршрутизации требуют EXTERNAL_SUBSCRIPTIONS_JSON=1")
+		}
+		u, err := url.Parse(address)
+		if err != nil || u.Hostname() == "" || (u.Scheme != "https" && u.Scheme != "http") {
+			return config{}, fmt.Errorf("EXTERNAL_SUBSCRIPTIONS: неверный адрес источника №%d", i+1)
+		}
+		profile, err := loadRoutingProfile(name)
+		if err != nil {
+			return config{}, fmt.Errorf("EXTERNAL_SUBSCRIPTIONS: источник №%d: %w", i+1, err)
+		}
+		c.External[i], c.Profiles[i] = address, profile
+	}
+	if len(c.Profiles) > 0 {
+		profile, err := loadGeoProfile(c.RoutingDir, c.Profiles)
+		if err != nil {
+			return config{}, fmt.Errorf("профиль геобаз из routing.json: %w", err)
+		}
+		c.GeoProfile = profile
+	}
 	if c.TLS && c.SiteHost == "" {
 		errs = append(errs, errors.New("для TLS=1 нужен SITE_HOST — на него выпускается сертификат"))
 	}

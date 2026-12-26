@@ -11,5 +11,7 @@ COPY --from=build /out/subproxy /subproxy
 # Каталог сертификатов принадлежит пользователю контейнера: новый именованный том наследует владельца.
 COPY --from=build --chown=nonroot:nonroot /out/certs /data/certs
 COPY routing.json /srv/routing/routing.json
+WORKDIR /app
+COPY routing/ ./routing/
 EXPOSE 8080 8443
 ENTRYPOINT ["/subproxy"]
