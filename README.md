@@ -49,7 +49,7 @@ EXTERNAL_SUBSCRIPTIONS="selective|https://vpn.example/s/first full|https://vpn.e
 ```
 
 1. [selective](routing/selective.json) routes domains in `proxyDomains` and addresses in `proxyIPs` through the VPN. The lists cover blocked resources, Telegram, YouTube, Discord and the OpenAI (ChatGPT), Google Gemini and Anthropic (Claude Code) categories. Other traffic goes directly.
-2. [full](routing/full.json) prefixes names with 🛡️. Traffic to subnets on the mobile carrier allowlist (`geoip:ru-whitelist`) goes directly. Other internet traffic goes through the VPN. The list combines multiple carriers and may differ from your network's rules.
+2. [full](routing/full.json) prefixes names with 🛡️. Xray first routes domains in `directDomains` directly (Ozon, Wildberries, Yandex, VK, Avito, 2GIS, Gosuslugi, MAX, Russian Post, Russian Railways, Magnit, Alfa-Bank, VTB, PSB, Gazprombank, MTS Bank and OTP Bank). It then checks IPs against the mobile carrier allowlist (`geoip:ru-whitelist`) and routes matches directly too. Other internet traffic goes through the VPN. The list combines multiple carriers and may differ from your network's rules.
 
 Both profiles allow direct access to local networks. The `IPOnDemand` strategy resolves domains when evaluating IP rules. Built-in DNS uses DoH through the VPN. The proxy does not probe site availability.
 

@@ -56,6 +56,7 @@ func TestGeoHeaders(t *testing.T) {
 		"Name": "NormanProject", "UseChunkFiles": "true",
 		"Geoipurl": "https://files.example/ip.dat", "Geositeurl": "https://files.example/site.dat",
 		"DirectIp":    []any{"geoip:private", "geoip:ru-whitelist"},
+		"DirectSites": []any{"geosite:ozon", "geosite:wildberries", "geosite:yandex", "geosite:vk", "geosite:avito", "geosite:2gis"},
 		"ProxyIp":     []any{"geoip:ru-blocked", "geoip:telegram"},
 		"ProxySites":  []any{"geosite:ru-blocked", "geosite:youtube", "geosite:telegram", "geosite:discord", "geosite:openai", "geosite:google-gemini", "geosite:anthropic"},
 		"LastUpdated": strconv.FormatInt(f.now().UTC().Truncate(24*time.Hour).Unix(), 10),
@@ -82,6 +83,9 @@ func TestGeoHeadersScope(t *testing.T) {
 	full.AllowedIDs = []string{"good"}
 	h := newHandler(full, newFetcher(testLog), testLog)
 	p := decodeGeoHeader(t, get(t, h, "/sub/good").Header())
+	if !reflect.DeepEqual(p["DirectSites"], []any{"geosite:ozon", "geosite:wildberries", "geosite:yandex", "geosite:vk", "geosite:avito", "geosite:2gis"}) {
+		t.Errorf("неверные категории прямого доступа в full: %v", p["DirectSites"])
+	}
 	if !reflect.DeepEqual(p["DirectIp"], []any{"geoip:private", "geoip:ru-whitelist"}) || len(p["ProxySites"].([]any)) != 0 || len(p["ProxyIp"].([]any)) != 0 {
 		t.Fatalf("в full попали категории другого профиля: %v", p)
 	}

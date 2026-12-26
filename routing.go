@@ -10,11 +10,12 @@ import (
 )
 
 type routingProfile struct {
-	full         bool
-	DNSServers   []string
-	DirectIPs    []string
-	ProxyDomains []string
-	ProxyIPs     []string
+	full          bool
+	DNSServers    []string
+	DirectDomains []string
+	DirectIPs     []string
+	ProxyDomains  []string
+	ProxyIPs      []string
 }
 
 func loadRoutingProfile(name string) (routingProfile, error) {
@@ -155,6 +156,9 @@ func (p routingProfile) setRules(server, routing map[string]any, e exits) {
 	rules = append(rules, resolver.rule("port", "53"))
 	if len(p.ProxyDomains) > 0 {
 		rules = append(rules, e.proxy.rule("domain", p.ProxyDomains))
+	}
+	if len(p.DirectDomains) > 0 {
+		rules = append(rules, e.direct.rule("domain", p.DirectDomains))
 	}
 	if len(p.DirectIPs) > 0 {
 		rules = append(rules, e.direct.rule("ip", p.DirectIPs))
