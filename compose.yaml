@@ -17,6 +17,7 @@ services:
     volumes:
       # Смонтирован, чтобы правка применялась без пересборки — make restart.
       - ./routing.json:/srv/routing/routing.json:ro
+      - ./routing:/app/routing:ro
       # Ключ аккаунта и сертификаты: без тома каждое пересоздание — новый выпуск и риск упереться в лимиты.
       - certs:/data/certs
     healthcheck:

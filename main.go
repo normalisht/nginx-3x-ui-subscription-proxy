@@ -120,6 +120,16 @@ func newHandler(c config, f *fetcher, log *slog.Logger) http.Handler {
 		contentType := "text/plain; charset=utf-8"
 		if c.JSON {
 			contentType = "application/json; charset=utf-8"
+			if len(c.Profiles) > 0 {
+				routing, err := c.GeoProfile.header(f.now())
+				if err != nil {
+					log.Error("сборка профиля геобаз", "err", err)
+					http.Error(w, "Internal Server Error", http.StatusInternalServerError)
+					return
+				}
+				w.Header().Set("routing", routing)
+				w.Header().Set("routing-geo-update-interval", "24")
+			}
 		}
 		w.Header().Set("Content-Type", contentType)
 		// Ошибку записи в ResponseWriter обработать некуда: клиент уже получил заголовки.

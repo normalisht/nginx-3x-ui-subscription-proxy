@@ -1,0 +1,15 @@
+{
+  "dnsServers": ["https://1.1.1.1/dns-query", "https://8.8.8.8/dns-query"],
+  "directIPs": ["geoip:private"],
+  "proxyDomains": [
+    "geosite:ru-blocked",
+    "geosite:youtube",
+    "geosite:telegram",
+    "geosite:discord",
+    "domain:chatgpt.com",
+    "domain:openai.com",
+    "domain:oaistatic.com",
+    "domain:oaiusercontent.com"
+  ],
+  "proxyIPs": ["geoip:ru-blocked", "geoip:telegram"]
+}

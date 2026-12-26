@@ -205,6 +205,13 @@ func (f *fetcher) jsonSubscription(ctx context.Context, c config) (string, bool)
 			f.log.Error("источник отдал не JSON", "index", i, "err", err)
 			continue
 		}
+		if len(c.Profiles) != 0 {
+			servers := f.routedServers(c, i, v)
+			if len(servers) == 0 {
+				continue
+			}
+			v = servers
+		}
 		if n == 0 {
 			merged = v
 		} else {
@@ -226,6 +233,29 @@ func (f *fetcher) jsonSubscription(ctx context.Context, c config) (string, bool)
 		return "", false
 	}
 	return strings.TrimRight(b.String(), "\n"), true
+}
+
+// Одиночные конфигурации тоже собираем в массив: deepMerge двух объектов
+// смешал бы выходы и правила разных серверов.
+func (f *fetcher) routedServers(c config, index int, v any) []any {
+	servers, ok := v.([]any)
+	if !ok {
+		servers = []any{v}
+	}
+	profile, ok := c.Profiles[index]
+	if !ok {
+		return servers
+	}
+	valid := servers[:0]
+	for _, server := range servers {
+		m, _ := server.(map[string]any)
+		if err := profile.apply(m); err != nil {
+			f.log.Warn("не удалось применить маршрутизацию", "host", hostOf(c.External[index]), "err", err)
+			continue
+		}
+		valid = append(valid, server)
+	}
+	return valid
 }
 
 // deepMerge: списки склеиваются, объекты сливаются рекурсивно, в остальных случаях побеждает b.

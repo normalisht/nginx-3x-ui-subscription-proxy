@@ -29,7 +29,7 @@ The subscription link is `https://<SITE_HOST>/<SUB>/<subscription_ID>`, e.g. `ht
 | Variable | Description |
 |---|---|
 | `SERVERS` | 3x-UI subscription URLs, space-separated. The client's ID is appended to each: `https://s1.com/sub/` → `https://s1.com/sub/<id>` |
-| `EXTERNAL_SUBSCRIPTIONS` | Optional. Full third-party subscription URLs, space-separated, fetched as-is |
+| `EXTERNAL_SUBSCRIPTIONS` | Space-separated third-party subscription URLs. In JSON mode each URL can have a `selective\|` or `full\|` prefix |
 | `EXTERNAL_SUBSCRIPTION_HEADERS` | Optional. Headers sent to `EXTERNAL_SUBSCRIPTIONS` to mimic a regular VPN client: `Key: Value`, separated by `;;` or newlines, e.g. `User-Agent: Happ/2.4.1 (Android 13; SDK 33);;Hwid: 1234567890abcdef` |
 | `EXTERNAL_SUBSCRIPTIONS_JSON` | `1` — third-party subscriptions return JSON configs; they are merged into one (arrays concatenated, objects merged, duplicate `remarks` numbered) and served as plain JSON, without base64. `SERVERS` are not used in this mode |
 | `SUB` | Static part of the subscription path, default `sub` |
@@ -38,6 +38,29 @@ The subscription link is `https://<SITE_HOST>/<SUB>/<subscription_ID>`, e.g. `ht
 | `ROUTING_ENABLED` | `1` — prepend links to `https://<SITE_HOST>/routing/routing.json` (routing rules for Happ and similar clients) |
 | `EMAIL` | Optional. Let's Encrypt account email (standalone mode) |
 | `COMPOSE_FILE` | `compose.edge.yaml` — run behind a shared reverse proxy (see below) |
+
+## Per-source routing
+
+For full Xray configurations, prefix each URL with its profile in `.env` and set `ALLOWED_IDS`.
+
+```dotenv
+EXTERNAL_SUBSCRIPTIONS_JSON=1
+EXTERNAL_SUBSCRIPTIONS="selective|https://vpn.example/s/first full|https://vpn.example/s/second"
+```
+
+1. [selective](routing/selective.json) routes domains in `proxyDomains` and addresses in `proxyIPs` through the VPN. The lists cover blocked resources, Telegram, YouTube, Discord and OpenAI domains. Other traffic goes directly. The proxy does not probe site availability.
+2. [full](routing/full.json) prefixes names with 🛡️ and routes all internet traffic through the VPN. Both profiles route local addresses in `directIPs` directly and use DoH through the VPN for built-in DNS.
+
+Prefixes work independently of `ROUTING_ENABLED`. The proxy replaces routing rules and DNS servers before merging, preserving outbounds, balancers and loopback failover. Each configuration needs a tagged VPN outbound or balancer and a tagged `freedom` outbound. Unsupported configurations are skipped. Unprefixed sources keep their rules. With at least one profile enabled, the response is always an array.
+
+### Automatic GeoIP and GeoSite downloads
+
+When at least one URL has a prefix, the proxy sends a shared `NormanProject` profile in the `routing` HTTP header. It includes `Geoipurl` and `Geositeurl` from [routing.json](routing.json) and the `geoip:` and `geosite:` categories from the configured profiles. When importing the subscription, the client downloads both files directly from those URLs (Runet Freedom by default). Each server keeps its own rules in the JSON body.
+
+- [Happ](https://www.happ.su/main/ru/dev-docs/routing) uses the listed categories for chunked files. The proxy changes `LastUpdated` at midnight UTC. The client receives the new timestamp on the next subscription refresh.
+- [Incy](https://docs.incy.cc/routing/) uses full files. The `routing-geo-update-interval: 24` header requests daily checks unless the user selects a different interval.
+
+After editing `.env`, `routing.json` or the files in `routing/`, run `make restart` and refresh the subscription in the client. When running outside Docker from the project root, the proxy reads `routing/` and uses the local `routing.json` for the download URLs if the default file `/srv/routing/routing.json` is missing.
 
 ## Modes
 
@@ -49,7 +72,7 @@ The subscription link is `https://<SITE_HOST>/<SUB>/<subscription_ID>`, e.g. `ht
 
 | Path | Response |
 |---|---|
-| `/<SUB>/<id>` | merged subscription in base64; `502` if no source returned anything |
+| `/<SUB>/<id>` | merged subscription in base64 or JSON. Returns `502` if no usable configuration is available |
 | `/routing/routing.json` | routing rules from `routing.json` (mounted — edit and `make restart`) |
 | `/healthz` | `ok` |
 
