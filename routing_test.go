@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -91,20 +92,33 @@ func TestSourceRouting(t *testing.T) {
 		}
 		last := rules[len(rules)-1]
 		raw, _ := json.Marshal(rules)
-		if last["network"] != "tcp,udp" || !strings.Contains(string(raw), "geoip:private") {
-			t.Errorf("нет общего правила или локальной сети: %s", raw)
+		if s.Routing.DomainStrategy != "IPOnDemand" || last["network"] != "tcp,udp" || !strings.Contains(string(raw), "geoip:private") {
+			t.Errorf("стратегия %q, правила %s", s.Routing.DomainStrategy, raw)
 		}
 		if i < 2 {
 			want := []string{"Германия", "Германия (2)"}[i]
-			if s.Remarks != want || s.Routing.DomainStrategy != "IPOnDemand" || last["outboundTag"] != direct ||
+			if s.Remarks != want || last["outboundTag"] != direct ||
 				!strings.Contains(string(raw), "geosite:ru-blocked") || !strings.Contains(string(raw), "geoip:ru-blocked") ||
 				rules[len(rules)-2][key] != proxy {
 				t.Errorf("выборочно: %v", s)
 			}
+			idx := slices.IndexFunc(rules, func(r map[string]any) bool { return r["domain"] != nil })
+			if idx < 0 || idx >= len(rules)-3 {
+				t.Fatalf("ожидалось правило доменов перед IP: %s", raw)
+			}
+			domains := rules[idx]
+			tags, _ := domains["domain"].([]any)
+			for _, tag := range []string{"geosite:openai", "geosite:google-gemini", "geosite:anthropic"} {
+				if domains[key] != proxy || !slices.Contains(tags, any(tag)) {
+					t.Errorf("нет маршрута через VPN для %s: %v", tag, domains)
+				}
+			}
 		} else {
 			want := []string{"🛡️ Германия", "🛡️ Германия (2)"}[i-2]
-			if s.Remarks != want || last[key] != proxy || strings.Contains(string(raw), "ru-blocked") {
-				t.Errorf("весь трафик: %v", s)
+			bypass := rules[len(rules)-2]
+			if s.Remarks != want || last[key] != proxy || strings.Contains(string(raw), "ru-blocked") ||
+				bypass["outboundTag"] != direct || !reflect.DeepEqual(bypass["ip"], []any{"geoip:private", "geoip:ru-whitelist"}) {
+				t.Errorf("белый список напрямую, остальное через VPN: %v", s)
 			}
 		}
 	}
