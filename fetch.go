@@ -193,6 +193,7 @@ func (f *fetcher) subscription(ctx context.Context, c config, id string) (body s
 // самих источников: JSON в base64 Happ отвергает с ошибкой об отсутствии ссылок на серверы.
 func (f *fetcher) jsonSubscription(ctx context.Context, c config) (string, bool) {
 	var merged any
+	var auto autoGroups
 	n := 0
 	for i, raw := range f.fetchAll(ctx, c.External, c.ExternalHeaders, true) {
 		if raw == "" {
@@ -210,6 +211,9 @@ func (f *fetcher) jsonSubscription(ctx context.Context, c config) (string, bool)
 			if len(servers) == 0 {
 				continue
 			}
+			if p, ok := c.Profiles[i]; ok && !p.full {
+				auto.add(p, servers)
+			}
 			v = servers
 		}
 		if n == 0 {
@@ -223,7 +227,9 @@ func (f *fetcher) jsonSubscription(ctx context.Context, c config) (string, bool)
 		return "", false
 	}
 	if list, ok := merged.([]any); ok {
+		list = auto.withProfiles(list)
 		dedupeRemarks(list)
+		merged = list
 	}
 	var b strings.Builder
 	enc := json.NewEncoder(&b)
