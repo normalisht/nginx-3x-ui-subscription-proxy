@@ -194,6 +194,7 @@ func (f *fetcher) subscription(ctx context.Context, c config, id string) (body s
 func (f *fetcher) jsonSubscription(ctx context.Context, c config) (string, bool) {
 	var merged any
 	var auto autoGroups
+	var full, other []any
 	n := 0
 	for i, raw := range f.fetchAll(ctx, c.External, c.ExternalHeaders, true) {
 		if raw == "" {
@@ -211,10 +212,16 @@ func (f *fetcher) jsonSubscription(ctx context.Context, c config) (string, bool)
 			if len(servers) == 0 {
 				continue
 			}
-			if p, ok := c.Profiles[i]; ok && !p.full {
+			p, ok := c.Profiles[i]
+			if p.full {
+				full = append(full, servers...)
+				continue
+			}
+			if ok {
 				auto.add(p, servers)
 			}
-			v = servers
+			other = append(other, servers...)
+			continue
 		}
 		if n == 0 {
 			merged = v
@@ -223,13 +230,16 @@ func (f *fetcher) jsonSubscription(ctx context.Context, c config) (string, bool)
 		}
 		n++
 	}
-	if n == 0 {
+	if len(c.Profiles) != 0 {
+		if len(full) == 0 && len(other) == 0 {
+			return "", false
+		}
+		merged = append(full, auto.withProfiles(other)...)
+	} else if n == 0 {
 		return "", false
 	}
 	if list, ok := merged.([]any); ok {
-		list = auto.withProfiles(list)
 		dedupeRemarks(list)
-		merged = list
 	}
 	var b strings.Builder
 	enc := json.NewEncoder(&b)
