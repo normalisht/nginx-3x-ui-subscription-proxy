@@ -1,4 +1,23 @@
 {
   "dnsServers": ["https://1.1.1.1/dns-query", "https://8.8.8.8/dns-query"],
+  "directDomains": [
+    "geosite:ozon",
+    "geosite:wildberries",
+    "geosite:yandex",
+    "geosite:vk",
+    "geosite:avito",
+    "geosite:2gis",
+    "domain:gosuslugi.ru",
+    "domain:max.ru",
+    "domain:pochta.ru",
+    "domain:rzd.ru",
+    "domain:magnit.ru",
+    "domain:alfabank.ru",
+    "domain:vtb.ru",
+    "domain:psbank.ru",
+    "domain:gazprombank.ru",
+    "domain:mtsbank.ru",
+    "domain:otpbank.ru"
+  ],
   "directIPs": ["geoip:private", "geoip:ru-whitelist"]
 }

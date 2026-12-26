@@ -27,6 +27,7 @@ type geoProfile struct {
 	UseChunkFiles string
 	LastUpdated   string
 	DirectIP      []string `json:"DirectIp"`
+	DirectSites   []string `json:"DirectSites,omitempty"`
 	ProxyIP       []string `json:"ProxyIp"`
 	ProxySites    []string
 }
@@ -55,6 +56,7 @@ func loadGeoProfile(dir string, profiles map[int]routingProfile) (geoProfile, er
 	for _, i := range slices.Sorted(maps.Keys(profiles)) {
 		r := profiles[i]
 		p.DirectIP = appendGeoTags(p.DirectIP, r.DirectIPs, "geoip:")
+		p.DirectSites = appendGeoTags(p.DirectSites, r.DirectDomains, "geosite:")
 		p.ProxyIP = appendGeoTags(p.ProxyIP, r.ProxyIPs, "geoip:")
 		p.ProxySites = appendGeoTags(p.ProxySites, r.ProxyDomains, "geosite:")
 	}

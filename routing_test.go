@@ -97,7 +97,7 @@ func TestSourceRouting(t *testing.T) {
 		}
 		if i >= 2 {
 			want := []string{"Германия", "Германия (2)"}[i-2]
-			if s.Remarks != want || last["outboundTag"] != direct ||
+			if s.Remarks != want || last["outboundTag"] != direct || strings.Contains(string(raw), "geosite:ozon") ||
 				!strings.Contains(string(raw), "geosite:ru-blocked") || !strings.Contains(string(raw), "geoip:ru-blocked") ||
 				rules[len(rules)-2][key] != proxy {
 				t.Errorf("выборочно: %v", s)
@@ -119,6 +119,20 @@ func TestSourceRouting(t *testing.T) {
 			if s.Remarks != want || last[key] != proxy || strings.Contains(string(raw), "ru-blocked") ||
 				bypass["outboundTag"] != direct || !reflect.DeepEqual(bypass["ip"], []any{"geoip:private", "geoip:ru-whitelist"}) {
 				t.Errorf("белый список напрямую, остальное через VPN: %v", s)
+			}
+			domains := rules[len(rules)-3]
+			tags, _ := domains["domain"].([]any)
+			if domains["outboundTag"] != direct || domains["ip"] != nil {
+				t.Fatalf("ожидалось отдельное правило прямого доступа по доменам перед IP: %v", domains)
+			}
+			for _, tag := range []string{
+				"geosite:ozon", "geosite:wildberries", "geosite:yandex", "geosite:vk", "geosite:avito", "geosite:2gis",
+				"domain:gosuslugi.ru", "domain:max.ru", "domain:pochta.ru", "domain:rzd.ru", "domain:magnit.ru",
+				"domain:alfabank.ru", "domain:vtb.ru", "domain:psbank.ru", "domain:gazprombank.ru", "domain:mtsbank.ru", "domain:otpbank.ru",
+			} {
+				if !slices.Contains(tags, any(tag)) {
+					t.Errorf("нет прямого маршрута для %s: %v", tag, tags)
+				}
 			}
 		}
 	}
