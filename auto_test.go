@@ -25,9 +25,10 @@ func TestAutoProfiles(t *testing.T) {
 	provider := strings.Replace(balancedServer, "Германия", "🇩🇪 Авто", 1)
 	a := newSource(t, 200, "["+strings.Join([]string{de1, sg1, de2, provider}, ",")+"]")
 	b := newSource(t, 200, "["+de3+","+sg2+"]")
-	shield := newSource(t, 200, singleNode("🇵🇱 Польша", "pl.example", 443))
+	shield := newSource(t, 200, "["+singleNode("🇵🇱 Польша", "pl.example", 443)+","+singleNode("Второй", "pl2.example", 443)+"]")
+	third := newSource(t, 200, singleNode("Третий", "pl3.example", 443))
 	plain := newSource(t, 200, singleNode("🇮🇳 Индия", "in.example", 443))
-	c := routedConfig(t, "full|"+shield.URL+" selective|"+a.URL+" "+plain.URL+" selective|"+b.URL)
+	c := routedConfig(t, "selective|"+a.URL+" full|"+shield.URL+" "+plain.URL+" selective|"+b.URL+" full|"+third.URL)
 	f, advance := clockedFetcher(testLog)
 	h := newHandler(c, f, testLog)
 	rec := get(t, h, "/sub/id")
@@ -61,13 +62,14 @@ func TestAutoProfiles(t *testing.T) {
 	for _, p := range profiles {
 		names = append(names, p.Remarks)
 	}
-	want := []string{"⚡ Авто", "🇩🇪 Германия · Авто", "🇸🇬 Сингапур · Авто",
-		"🛡️ 🇵🇱 Польша", "🇩🇪 Берлин", "Тест 🇸🇬", "🇩🇪 Франкфурт", "🇩🇪 Авто", "🇮🇳 Индия", "🇩🇪 Бонн", "🇸🇬 Второй",
+	want := []string{"🛡️ 🇵🇱 Польша", "🛡️ Второй", "🛡️ Третий",
+		"⚡ Авто", "🇩🇪 Германия · Авто", "🇸🇬 Сингапур · Авто",
+		"🇩🇪 Берлин", "Тест 🇸🇬", "🇩🇪 Франкфурт", "🇩🇪 Авто", "🇮🇳 Индия", "🇩🇪 Бонн", "🇸🇬 Второй",
 		"🌐 Авто · Весь трафик", "🌐 🇩🇪 Германия · Авто", "🌐 🇸🇬 Сингапур · Авто"}
 	if !reflect.DeepEqual(names, want) {
 		t.Fatalf("порядок профилей: %v", names)
 	}
-	if profiles[4].Outbounds[0].Tag != "vpn" || len(profiles[7].Routing.Balancers) != 2 {
+	if profiles[6].Outbounds[0].Tag != "vpn" || len(profiles[9].Routing.Balancers) != 2 {
 		t.Fatal("изменились выходы исходных серверов")
 	}
 	for group, targets := range [][]string{
@@ -75,7 +77,7 @@ func TestAutoProfiles(t *testing.T) {
 		{"de1.example:443", "de1.example:8443", "de2.example:443"},
 		{"sg.example:443", "sg.example:8443"},
 	} {
-		for _, idx := range []int{group, len(profiles) - 3 + group} {
+		for _, idx := range []int{3 + group, len(profiles) - 3 + group} {
 			p := profiles[idx]
 			if len(p.Inbounds) == 0 || len(p.Routing.Balancers) != 1 {
 				t.Fatalf("неполная конфигурация %s", p.Remarks)
@@ -108,7 +110,7 @@ func TestAutoProfiles(t *testing.T) {
 			}
 			last := rules[len(rules)-1]
 			raw, _ := json.Marshal(rules)
-			if idx == group {
+			if idx == 3+group {
 				if last["outboundTag"] != "direct" || !strings.Contains(string(raw), "geosite:ru-blocked") || rules[len(rules)-2]["balancerTag"] != bal.Tag {
 					t.Errorf("правила selective: %s", raw)
 				}

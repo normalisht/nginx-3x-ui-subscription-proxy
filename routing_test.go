@@ -95,8 +95,8 @@ func TestSourceRouting(t *testing.T) {
 		if s.Routing.DomainStrategy != "IPOnDemand" || last["network"] != "tcp,udp" || !strings.Contains(string(raw), "geoip:private") {
 			t.Errorf("стратегия %q, правила %s", s.Routing.DomainStrategy, raw)
 		}
-		if i < 2 {
-			want := []string{"Германия", "Германия (2)"}[i]
+		if i >= 2 {
+			want := []string{"Германия", "Германия (2)"}[i-2]
 			if s.Remarks != want || last["outboundTag"] != direct ||
 				!strings.Contains(string(raw), "geosite:ru-blocked") || !strings.Contains(string(raw), "geoip:ru-blocked") ||
 				rules[len(rules)-2][key] != proxy {
@@ -114,7 +114,7 @@ func TestSourceRouting(t *testing.T) {
 				}
 			}
 		} else {
-			want := []string{"🛡️ Германия", "🛡️ Германия (2)"}[i-2]
+			want := []string{"🛡️ Германия", "🛡️ Германия (2)"}[i]
 			bypass := rules[len(rules)-2]
 			if s.Remarks != want || last[key] != proxy || strings.Contains(string(raw), "ru-blocked") ||
 				bypass["outboundTag"] != direct || !reflect.DeepEqual(bypass["ip"], []any{"geoip:private", "geoip:ru-whitelist"}) {
@@ -154,7 +154,7 @@ func TestRoutingIsolation(t *testing.T) {
 	c := routedConfig(t, "selective|"+down.URL+" "+plain.URL+" full|"+full.URL)
 	rec := get(t, newHandler(c, newFetcher(testLog), testLog), "/sub/id")
 	var profiles []map[string]any
-	if err := json.Unmarshal(rec.Body.Bytes(), &profiles); err != nil || len(profiles) != 2 || len(profiles[0]) != 1 || profiles[1]["remarks"] != "🛡️ Германия" {
+	if err := json.Unmarshal(rec.Body.Bytes(), &profiles); err != nil || len(profiles) != 2 || len(profiles[1]) != 1 || profiles[0]["remarks"] != "🛡️ Германия" {
 		t.Fatalf("смешаны профили источников: %s", rec.Body)
 	}
 }

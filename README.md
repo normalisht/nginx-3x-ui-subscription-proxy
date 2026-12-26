@@ -57,11 +57,12 @@ Prefixes work independently of `ROUTING_ENABLED`. The proxy replaces routing rul
 
 ### Automatic server selection
 
-The proxy groups standalone servers from `selective` sources by the country flag in each name. Servers without an unambiguous flag, chained connections, provider balancers, unprefixed sources and `full` sources stay in the original list and are excluded from groups.
+The proxy groups standalone servers from `selective` sources by the country flag in each name. Servers without an unambiguous flag, chained connections, provider balancers, unprefixed sources and `full` sources are excluded from groups.
 
-1. **⚡ Авто** and the country profiles using `selective` rules appear first.
-2. All original profiles follow in their existing order.
-3. **🌐 Авто · Весь трафик** and the 🌐 country profiles appear last. They send all internet traffic through the VPN, including the mobile carrier allowlist. Only local networks use a direct connection.
+1. All 🛡️ servers from `full` sources appear first, regardless of source order in `.env`.
+2. **⚡ Авто** and the country profiles using `selective` rules come next.
+3. The remaining original profiles follow in their existing order.
+4. **🌐 Авто · Весь трафик** and the 🌐 country profiles appear last. They send all internet traffic through the VPN, including the mobile carrier allowlist. Only local networks use a direct connection.
 
 Each country group includes all eligible connections for that country. Both global profiles use two connections per country in source order, preferring different addresses. If only one address is available, the proxy includes a second distinct configuration when available.
 
