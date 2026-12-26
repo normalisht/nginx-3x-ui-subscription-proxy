@@ -151,16 +151,15 @@ func (p routingProfile) apply(server map[string]any) error {
 	if len(p.ProxyIPs) > 0 {
 		rules = append(rules, e.proxy.rule("ip", p.ProxyIPs))
 	}
+	// При IPIfNonMatch общее правило TCP/UDP сработало бы до проверки IP домена.
+	routing["domainStrategy"] = "IPOnDemand"
 	if p.full {
-		routing["domainStrategy"] = "AsIs"
 		rules = append(rules, e.proxy.rule("network", "tcp,udp"))
 		name, _ := server["remarks"].(string)
 		if !strings.HasPrefix(name, "🛡") {
 			server["remarks"] = strings.TrimSpace("🛡️ " + name)
 		}
 	} else {
-		// При IPIfNonMatch общее правило direct сработало бы до проверки IP домена.
-		routing["domainStrategy"] = "IPOnDemand"
 		rules = append(rules, e.direct.rule("network", "tcp,udp"))
 	}
 	routing["rules"] = rules

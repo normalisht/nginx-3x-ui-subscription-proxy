@@ -55,9 +55,9 @@ func TestGeoHeaders(t *testing.T) {
 	want := map[string]any{
 		"Name": "NormanProject", "UseChunkFiles": "true",
 		"Geoipurl": "https://files.example/ip.dat", "Geositeurl": "https://files.example/site.dat",
-		"DirectIp":    []any{"geoip:private"},
+		"DirectIp":    []any{"geoip:private", "geoip:ru-whitelist"},
 		"ProxyIp":     []any{"geoip:ru-blocked", "geoip:telegram"},
-		"ProxySites":  []any{"geosite:ru-blocked", "geosite:youtube", "geosite:telegram", "geosite:discord"},
+		"ProxySites":  []any{"geosite:ru-blocked", "geosite:youtube", "geosite:telegram", "geosite:discord", "geosite:openai", "geosite:google-gemini", "geosite:anthropic"},
 		"LastUpdated": strconv.FormatInt(f.now().UTC().Truncate(24*time.Hour).Unix(), 10),
 	}
 	if !reflect.DeepEqual(p, want) {
@@ -82,7 +82,7 @@ func TestGeoHeadersScope(t *testing.T) {
 	full.AllowedIDs = []string{"good"}
 	h := newHandler(full, newFetcher(testLog), testLog)
 	p := decodeGeoHeader(t, get(t, h, "/sub/good").Header())
-	if !reflect.DeepEqual(p["DirectIp"], []any{"geoip:private"}) || len(p["ProxySites"].([]any)) != 0 || len(p["ProxyIp"].([]any)) != 0 {
+	if !reflect.DeepEqual(p["DirectIp"], []any{"geoip:private", "geoip:ru-whitelist"}) || len(p["ProxySites"].([]any)) != 0 || len(p["ProxyIp"].([]any)) != 0 {
 		t.Fatalf("в full попали категории другого профиля: %v", p)
 	}
 	for name, tc := range map[string]struct {

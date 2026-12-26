@@ -48,8 +48,10 @@ EXTERNAL_SUBSCRIPTIONS_JSON=1
 EXTERNAL_SUBSCRIPTIONS="selective|https://vpn.example/s/first full|https://vpn.example/s/second"
 ```
 
-1. [selective](routing/selective.json) routes domains in `proxyDomains` and addresses in `proxyIPs` through the VPN. The lists cover blocked resources, Telegram, YouTube, Discord and OpenAI domains. Other traffic goes directly. The proxy does not probe site availability.
-2. [full](routing/full.json) prefixes names with 🛡️ and routes all internet traffic through the VPN. Both profiles route local addresses in `directIPs` directly and use DoH through the VPN for built-in DNS.
+1. [selective](routing/selective.json) routes domains in `proxyDomains` and addresses in `proxyIPs` through the VPN. The lists cover blocked resources, Telegram, YouTube, Discord and the OpenAI (ChatGPT), Google Gemini and Anthropic (Claude Code) categories. Other traffic goes directly.
+2. [full](routing/full.json) prefixes names with 🛡️. Traffic to subnets on the mobile carrier allowlist (`geoip:ru-whitelist`) goes directly. Other internet traffic goes through the VPN. The list combines multiple carriers and may differ from your network's rules.
+
+Both profiles allow direct access to local networks. The `IPOnDemand` strategy resolves domains when evaluating IP rules. Built-in DNS uses DoH through the VPN. The proxy does not probe site availability.
 
 Prefixes work independently of `ROUTING_ENABLED`. The proxy replaces routing rules and DNS servers before merging, preserving outbounds, balancers and loopback failover. Each configuration needs a tagged VPN outbound or balancer and a tagged `freedom` outbound. Unsupported configurations are skipped. Unprefixed sources keep their rules. With at least one profile enabled, the response is always an array.
 

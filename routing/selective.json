@@ -6,10 +6,9 @@
     "geosite:youtube",
     "geosite:telegram",
     "geosite:discord",
-    "domain:chatgpt.com",
-    "domain:openai.com",
-    "domain:oaistatic.com",
-    "domain:oaiusercontent.com"
+    "geosite:openai",
+    "geosite:google-gemini",
+    "geosite:anthropic"
   ],
   "proxyIPs": ["geoip:ru-blocked", "geoip:telegram"]
 }
