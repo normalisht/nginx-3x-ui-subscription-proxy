@@ -107,11 +107,8 @@ func TestSourceRouting(t *testing.T) {
 				t.Fatalf("ожидалось правило доменов перед IP: %s", raw)
 			}
 			domains := rules[idx]
-			tags, _ := domains["domain"].([]any)
-			for _, tag := range []string{"geosite:openai", "geosite:google-gemini", "geosite:anthropic"} {
-				if domains[key] != proxy || !slices.Contains(tags, any(tag)) {
-					t.Errorf("нет маршрута через VPN для %s: %v", tag, domains)
-				}
+			if domains[key] != proxy || !reflect.DeepEqual(domains["domain"], append(wantSelectiveSites(), "domain:onlyfans.com")) {
+				t.Errorf("неверный маршрут доменов через VPN: %v", domains)
 			}
 		} else {
 			want := []string{"🛡️ Германия", "🛡️ Германия (2)"}[i]

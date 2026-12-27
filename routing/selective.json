@@ -6,9 +6,18 @@
     "geosite:youtube",
     "geosite:telegram",
     "geosite:discord",
-    "geosite:openai",
-    "geosite:google-gemini",
-    "geosite:anthropic"
+    "geosite:category-ai-!cn",
+    "geosite:meta",
+    "geosite:twitter",
+    "geosite:linkedin",
+    "geosite:signal",
+    "geosite:notion",
+    "geosite:spotify",
+    "geosite:netflix",
+    "geosite:reddit",
+    "geosite:tiktok",
+    "geosite:category-porn",
+    "domain:onlyfans.com"
   ],
   "proxyIPs": ["geoip:ru-blocked", "geoip:telegram"]
 }

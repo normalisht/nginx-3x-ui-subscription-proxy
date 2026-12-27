@@ -48,7 +48,13 @@ EXTERNAL_SUBSCRIPTIONS_JSON=1
 EXTERNAL_SUBSCRIPTIONS="selective|https://vpn.example/s/first full|https://vpn.example/s/second"
 ```
 
-1. [selective](routing/selective.json) отправляет через VPN домены из `proxyDomains` и адреса из `proxyIPs`. Включены списки блокировок, Telegram, YouTube, Discord и категории OpenAI (ChatGPT), Google Gemini и Anthropic (Claude Code). Остальной трафик идёт напрямую.
+1. [selective](routing/selective.json) отправляет через VPN домены из `proxyDomains` и адреса из `proxyIPs`. Остальной трафик идёт напрямую. В профиль входят следующие группы.
+
+   - Списки блокировок, Telegram, YouTube и Discord.
+   - Сервисы ИИ (`geosite:category-ai-!cn`), включая ChatGPT, Gemini, Claude, Cursor, GitHub Copilot и Perplexity.
+   - Meta (Instagram, Facebook, WhatsApp), X (Twitter), LinkedIn, Signal, Notion, Spotify, Netflix, Reddit и TikTok.
+   - Ресурсы 18+ (`geosite:category-porn` и `domain:onlyfans.com`).
+
 2. [full](routing/full.json) добавляет 🛡️ в начало названия. Сначала Xray направляет трафик к доменам из `directDomains` напрямую. Затем проверяет IP по белому списку мобильных операторов (`geoip:ru-whitelist`) и тоже отправляет совпадения напрямую. Остальной интернет-трафик идёт через VPN. Список общий для разных операторов и может отличаться от правил вашей сети.
 
    В `directDomains` входят следующие сервисы.

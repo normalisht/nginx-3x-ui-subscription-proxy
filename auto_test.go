@@ -111,7 +111,8 @@ func TestAutoProfiles(t *testing.T) {
 			last := rules[len(rules)-1]
 			raw, _ := json.Marshal(rules)
 			if idx == 3+group {
-				if last["outboundTag"] != "direct" || !strings.Contains(string(raw), "geosite:ru-blocked") || rules[len(rules)-2]["balancerTag"] != bal.Tag {
+				if last["outboundTag"] != "direct" || rules[2]["balancerTag"] != bal.Tag ||
+					!reflect.DeepEqual(rules[2]["domain"], append(wantSelectiveSites(), "domain:onlyfans.com")) || rules[len(rules)-2]["balancerTag"] != bal.Tag {
 					t.Errorf("правила selective: %s", raw)
 				}
 			} else if last["balancerTag"] != bal.Tag || len(rules) != 4 || !reflect.DeepEqual(rules[2]["ip"], []any{"geoip:private"}) || rules[2]["outboundTag"] != "direct" {
