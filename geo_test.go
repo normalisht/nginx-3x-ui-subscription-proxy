@@ -30,6 +30,15 @@ func decodeGeoHeader(t *testing.T, header http.Header) map[string]any {
 	return profile
 }
 
+func wantSelectiveSites() []any {
+	return []any{
+		"geosite:ru-blocked", "geosite:youtube", "geosite:telegram", "geosite:discord",
+		"geosite:category-ai-!cn", "geosite:meta", "geosite:twitter", "geosite:linkedin", "geosite:signal",
+		"geosite:notion", "geosite:spotify", "geosite:netflix", "geosite:reddit", "geosite:tiktok",
+		"geosite:category-porn",
+	}
+}
+
 func TestGeoHeaders(t *testing.T) {
 	dir := t.TempDir()
 	const routing = `{"Geoipurl":"https://files.example/ip.dat","Geositeurl":"https://files.example/site.dat","DirectSites":["geosite:unused"]}`
@@ -58,7 +67,7 @@ func TestGeoHeaders(t *testing.T) {
 		"DirectIp":    []any{"geoip:private", "geoip:ru-whitelist"},
 		"DirectSites": []any{"geosite:ozon", "geosite:wildberries", "geosite:yandex", "geosite:vk", "geosite:avito", "geosite:2gis"},
 		"ProxyIp":     []any{"geoip:ru-blocked", "geoip:telegram"},
-		"ProxySites":  []any{"geosite:ru-blocked", "geosite:youtube", "geosite:telegram", "geosite:discord", "geosite:openai", "geosite:google-gemini", "geosite:anthropic"},
+		"ProxySites":  wantSelectiveSites(),
 		"LastUpdated": strconv.FormatInt(f.now().UTC().Truncate(24*time.Hour).Unix(), 10),
 	}
 	if !reflect.DeepEqual(p, want) {

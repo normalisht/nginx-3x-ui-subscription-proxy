@@ -48,7 +48,13 @@ EXTERNAL_SUBSCRIPTIONS_JSON=1
 EXTERNAL_SUBSCRIPTIONS="selective|https://vpn.example/s/first full|https://vpn.example/s/second"
 ```
 
-1. [selective](routing/selective.json) routes domains in `proxyDomains` and addresses in `proxyIPs` through the VPN. The lists cover blocked resources, Telegram, YouTube, Discord and the OpenAI (ChatGPT), Google Gemini and Anthropic (Claude Code) categories. Other traffic goes directly.
+1. [selective](routing/selective.json) routes domains in `proxyDomains` and addresses in `proxyIPs` through the VPN. Other traffic goes directly. The profile includes the following groups.
+
+   - Blocklists, Telegram, YouTube and Discord.
+   - AI services (`geosite:category-ai-!cn`), including ChatGPT, Gemini, Claude, Cursor, GitHub Copilot and Perplexity.
+   - Meta (Instagram, Facebook, WhatsApp), X (Twitter), LinkedIn, Signal, Notion, Spotify, Netflix, Reddit and TikTok.
+   - Adult sites (`geosite:category-porn` and `domain:onlyfans.com`).
+
 2. [full](routing/full.json) prefixes names with 🛡️. Xray sends traffic to domains in `directDomains` directly. It then checks IPs against the mobile carrier allowlist (`geoip:ru-whitelist`) and routes matches directly too. Other internet traffic goes through the VPN. The list combines multiple carriers and may differ from your network's rules.
 
    The following services are included in `directDomains`.
