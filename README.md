@@ -62,6 +62,16 @@ Both profiles allow direct access to local networks. The `IPOnDemand` strategy r
 
 Prefixes work independently of `ROUTING_ENABLED`. The proxy replaces routing rules and DNS servers before merging, preserving outbounds, balancers and loopback failover. Each configuration needs a tagged VPN outbound or balancer and a tagged `freedom` outbound. Unsupported configurations are skipped. Unprefixed sources keep their rules. With at least one profile enabled, the response is always an array.
 
+### Domain updates for full
+
+With `farestzEnabled: true` in [full.json](routing/full.json), the proxy supplements the manual `directDomains` rules with domains from the [farestz list](https://github.com/farestz/whitelists/releases/latest/download/whitedomains.list). It fetches the list in the background at startup and every 6 hours thereafter. Only 🛡️ profiles receive new rules when the client next refreshes the subscription. No proxy restart is needed for feed updates.
+
+- The proxy accepts `DOMAIN-SUFFIX` rules, skips public suffixes and removes duplicates. The external list determines which additional domains bypass the VPN. It may differ from your carrier’s list.
+- Set `farestzExclude` to bare domain names such as `nspk.ru`. The proxy skips external rules for these domains, their subdomains and any parent domain that would include an excluded name. Manual rules (including `full:qr.nspk.ru`) and IP checks still apply.
+- If the download fails or the list is empty or malformed, the proxy keeps the last working version and retries in 15 minutes. Docker stores `.cache/farestz.list` in the `routing-cache` volume. Without a cache, only local rules apply until the first successful download.
+
+Set `farestzEnabled: false` to disable both downloads and cached rules. Restart the service and refresh the subscription after editing `full.json`.
+
 ### Automatic server selection
 
 The proxy groups standalone servers from `selective` sources by the country flag in each name. Servers without an unambiguous flag, chained connections, provider balancers, unprefixed sources and `full` sources are excluded from groups.

@@ -40,7 +40,14 @@ func run(c config, log *slog.Logger) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	h := newHandler(c, newFetcher(log), log)
+	f := newFetcher(log)
+	for _, p := range c.Profiles {
+		if p.full && p.FarestzEnabled {
+			f.farestz.start(ctx, p, log)
+			break
+		}
+	}
+	h := newHandler(c, f, log)
 	var servers []*http.Server
 	if c.TLS {
 		m := &autocert.Manager{

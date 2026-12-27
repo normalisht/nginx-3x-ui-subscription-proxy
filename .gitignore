@@ -1,5 +1,6 @@
 .env
 /subproxy
+/.cache/
 .idea/
 .vscode/
 .DS_Store

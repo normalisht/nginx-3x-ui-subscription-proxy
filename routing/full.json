@@ -1,5 +1,15 @@
 {
   "dnsServers": ["https://1.1.1.1/dns-query", "https://8.8.8.8/dns-query"],
+  "farestzEnabled": true,
+  "farestzExclude": [
+    "sber.ru",
+    "sberbank.ru",
+    "tbank.ru",
+    "tinkoff.ru",
+    "cdn-tinkoff.ru",
+    "nspk.ru",
+    "x5.ru"
+  ],
   "directDomains": [
     "geosite:ozon",
     "geosite:wildberries",
