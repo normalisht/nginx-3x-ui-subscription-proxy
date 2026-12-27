@@ -49,7 +49,14 @@ EXTERNAL_SUBSCRIPTIONS="selective|https://vpn.example/s/first full|https://vpn.e
 ```
 
 1. [selective](routing/selective.json) routes domains in `proxyDomains` and addresses in `proxyIPs` through the VPN. The lists cover blocked resources, Telegram, YouTube, Discord and the OpenAI (ChatGPT), Google Gemini and Anthropic (Claude Code) categories. Other traffic goes directly.
-2. [full](routing/full.json) prefixes names with 🛡️. Xray first routes domains in `directDomains` directly (Ozon, Wildberries, Yandex, VK, Avito, 2GIS, Gosuslugi, MAX, Russian Post, Russian Railways, Magnit, Alfa-Bank, VTB, PSB, Gazprombank, MTS Bank and OTP Bank). It then checks IPs against the mobile carrier allowlist (`geoip:ru-whitelist`) and routes matches directly too. Other internet traffic goes through the VPN. The list combines multiple carriers and may differ from your network's rules.
+2. [full](routing/full.json) prefixes names with 🛡️. Xray sends traffic to domains in `directDomains` directly. It then checks IPs against the mobile carrier allowlist (`geoip:ru-whitelist`) and routes matches directly too. Other internet traffic goes through the VPN. The list combines multiple carriers and may differ from your network's rules.
+
+   The following services are included in `directDomains`.
+
+   - Shopping and food — Ozon, Wildberries, Avito, Magnit, Samokat, O’KEY, Kuper, VkusVill, Pyaterochka, Perekrestok, Lenta, Auchan, METRO, Dodo Pizza and Vkusno i Tochka.
+   - Travel and delivery — 2GIS, Russian Post, Russian Railways, CDEK, Tutu, S7, Pobeda and Aeroflot.
+   - Telecom and online services — MegaFon, Yandex, VK, Gosuslugi and MAX.
+   - Banking and payments — Alfa-Bank, VTB, PSB, Gazprombank, MTS Bank, OTP Bank and SBP QR payments (`qr.nspk.ru` only).
 
 Both profiles allow direct access to local networks. The `IPOnDemand` strategy resolves domains when evaluating IP rules. Built-in DNS uses DoH through the VPN. The proxy does not probe site availability.
 

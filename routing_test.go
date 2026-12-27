@@ -127,7 +127,12 @@ func TestSourceRouting(t *testing.T) {
 			}
 			for _, tag := range []string{
 				"geosite:ozon", "geosite:wildberries", "geosite:yandex", "geosite:vk", "geosite:avito", "geosite:2gis",
-				"domain:gosuslugi.ru", "domain:max.ru", "domain:pochta.ru", "domain:rzd.ru", "domain:magnit.ru",
+				"domain:gosuslugi.ru", "domain:max.ru", "domain:pochta.ru", "domain:rzd.ru", "domain:magnit.ru", "domain:samokat.ru",
+				"domain:megafon.ru", "domain:s7.ru", "domain:pobeda.aero", "domain:aeroflot.ru", "domain:cdek.ru", "domain:tutu.ru",
+				"domain:okmarket.ru", "domain:okeydostavka.ru", "domain:kuper.ru", "domain:sbermarket.ru", "domain:vkusvill.ru",
+				"domain:5ka.ru", "domain:perekrestok.ru", "domain:x5id.ru", "full:x5m.x5.ru",
+				"domain:lenta.com", "domain:auchan.ru", "domain:metro-cc.ru", "domain:dodopizza.ru", "domain:vkusnoitochka.ru",
+				"full:qr.nspk.ru",
 				"domain:alfabank.ru", "domain:vtb.ru", "domain:psbank.ru", "domain:gazprombank.ru", "domain:mtsbank.ru", "domain:otpbank.ru",
 			} {
 				if !slices.Contains(tags, any(tag)) {
