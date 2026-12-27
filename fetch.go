@@ -31,9 +31,10 @@ type sourceResponse struct {
 }
 
 type fetcher struct {
-	client *http.Client
-	log    *slog.Logger
-	now    func() time.Time
+	farestz farestzList
+	client  *http.Client
+	log     *slog.Logger
+	now     func() time.Time
 
 	mu sync.Mutex
 	// last — по полному адресу источника: у серверов 3x-UI в нём id клиента, ответы разных клиентов не смешиваются.
@@ -192,6 +193,8 @@ func (f *fetcher) subscription(ctx context.Context, c config, id string) (body s
 // jsonSubscription сливает JSON-конфиги сторонних подписок в один (см. deepMerge). Без base64, как у
 // самих источников: JSON в base64 Happ отвергает с ошибкой об отсутствии ссылок на серверы.
 func (f *fetcher) jsonSubscription(ctx context.Context, c config) (string, bool) {
+	// Все источники full в одном ответе должны использовать одну версию списка.
+	updated := f.farestz.current.Load()
 	var merged any
 	var auto autoGroups
 	var full, other []any
@@ -208,7 +211,7 @@ func (f *fetcher) jsonSubscription(ctx context.Context, c config) (string, bool)
 			continue
 		}
 		if len(c.Profiles) != 0 {
-			servers := f.routedServers(c, i, v)
+			servers := f.routedServers(c, i, v, updated)
 			if len(servers) == 0 {
 				continue
 			}
@@ -253,7 +256,7 @@ func (f *fetcher) jsonSubscription(ctx context.Context, c config) (string, bool)
 
 // Одиночные конфигурации тоже собираем в массив: deepMerge двух объектов
 // смешал бы выходы и правила разных серверов.
-func (f *fetcher) routedServers(c config, index int, v any) []any {
+func (f *fetcher) routedServers(c config, index int, v any, updated *routingProfile) []any {
 	servers, ok := v.([]any)
 	if !ok {
 		servers = []any{v}
@@ -261,6 +264,9 @@ func (f *fetcher) routedServers(c config, index int, v any) []any {
 	profile, ok := c.Profiles[index]
 	if !ok {
 		return servers
+	}
+	if profile.full && profile.FarestzEnabled && updated != nil {
+		profile = *updated
 	}
 	valid := servers[:0]
 	for _, server := range servers {

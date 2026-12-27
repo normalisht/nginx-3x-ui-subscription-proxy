@@ -15,6 +15,7 @@ services:
       # Смонтирован, чтобы правка применялась без пересборки — make restart.
       - ./routing.json:/srv/routing/routing.json:ro
       - ./routing:/app/routing:ro
+      - routing-cache:/app/.cache
     healthcheck:
       test: ["CMD", "/subproxy", "healthcheck"]
       interval: 30s
@@ -28,6 +29,9 @@ services:
         max-size: "10m"
         max-file: "3"
     networks: [proxy]
+
+volumes:
+  routing-cache:
 
 networks:
   proxy:

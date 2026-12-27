@@ -10,12 +10,14 @@ import (
 )
 
 type routingProfile struct {
-	full          bool
-	DNSServers    []string
-	DirectDomains []string
-	DirectIPs     []string
-	ProxyDomains  []string
-	ProxyIPs      []string
+	full           bool
+	DNSServers     []string
+	DirectDomains  []string
+	FarestzEnabled bool
+	FarestzExclude []string
+	DirectIPs      []string
+	ProxyDomains   []string
+	ProxyIPs       []string
 }
 
 func loadRoutingProfile(name string) (routingProfile, error) {
@@ -33,6 +35,11 @@ func loadRoutingProfile(name string) (routingProfile, error) {
 		return p, errors.New("неверный файл профиля маршрутизации или не задан DNS")
 	}
 	p.full = name == "full"
+	for _, domain := range p.FarestzExclude {
+		if !validDomain(domain) {
+			return p, errors.New("неверный домен в farestzExclude")
+		}
+	}
 	if !p.full && len(p.ProxyDomains)+len(p.ProxyIPs) == 0 {
 		return p, errors.New("в selective не заданы домены или IP для VPN")
 	}
