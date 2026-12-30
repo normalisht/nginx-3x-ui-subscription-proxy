@@ -96,6 +96,25 @@ Both global profiles use up to five connections per country. The proxy picks dis
 
 In the active profile, the client measures latency using `burstObservatory`. For new connections, `leastPing` picks the available server with the lowest latency. The first VPN server in the group serves as the fallback when no successful measurements are available.
 
+### Obhodiq and Podkop on OpenWrt
+
+Append `?format=obhodiq` to your `/<SUB>/<id>` subscription URL and enter it in Obhodiq. The same `ALLOWED_IDS` restrictions apply. This requires JSON mode and source prefixes. Keep the original URL in Happ and Incy.
+
+- The router receives individual VLESS links with unique names and no Xray rules. Duplicate links are merged. Obhodiq exports the links to Podkop, where URLTest handles automatic selection.
+- The proxy uses standalone TCP or gRPC connections with TLS or Reality from `selective` and the primary outbound marked 🛡️ from each `full` profile. To reserve these for manual use, disable them in Obhodiq and enable them as needed.
+- Chained connections, custom masking, certificate pinning and separate TLS verification names are excluded. These connections may require a full Xray client.
+
+In the Podkop section, configure two remote lists on the subscription host. These paths are fixed and contain no ID or key. The public lists contain no VPN server configuration.
+
+| Podkop field | Path |
+|---|---|
+| Remote domain lists | `/routing/podkop/domains.json` |
+| Remote subnet lists | `/routing/podkop/subnets.json` |
+
+When a `selective` source is configured, the proxy converts `proxyDomains` and `proxyIPs` in [selective.json](routing/selective.json) to sing-box version 3 rule sets. It expands categories using GeoSite and GeoIP downloaded over HTTPS from the URLs in `routing.json`. Matching covers exact domains, suffixes, keywords, regular expressions and IPv4. Podkop 0.7 uses an IPv4 subnet set. Podkop controls DNS and local network handling. Community lists add extra rules, so disable them to match `selective`.
+
+The server refreshes both lists at startup and every 6 hours. On failure it keeps the last working pair and retries after 15 minutes. It reuses `.cache/podkop.json` when the source rules and database URLs match. Without a cache the server returns HTTP 503 until the first successful download. The router has its own update interval in Podkop.
+
 ### Automatic GeoIP and GeoSite downloads
 
 When at least one URL has a prefix, the proxy sends a shared `NormanProject` profile in the `routing` HTTP header. It includes `Geoipurl` and `Geositeurl` from [routing.json](routing.json) and the `geoip:` and `geosite:` categories from the configured profiles. When importing the subscription, the client downloads both files directly from those URLs (Runet Freedom by default). Each server keeps its own rules in the JSON body.

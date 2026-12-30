@@ -32,6 +32,7 @@ type sourceResponse struct {
 
 type fetcher struct {
 	farestz farestzList
+	podkop  podkopLists
 	client  *http.Client
 	log     *slog.Logger
 	now     func() time.Time

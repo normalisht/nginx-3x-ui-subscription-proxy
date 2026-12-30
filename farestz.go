@@ -30,13 +30,7 @@ type farestzList struct {
 
 func (l *farestzList) start(ctx context.Context, manual routingProfile, log *slog.Logger) {
 	l.url, l.cache = farestzURL, ".cache/farestz.list"
-	// Для внешних правил обязательна проверка TLS, заголовки подписок не передаются.
-	l.client = &http.Client{Timeout: 30 * time.Second, CheckRedirect: func(req *http.Request, via []*http.Request) error {
-		if req.URL.Scheme != "https" || len(via) >= 10 {
-			return http.ErrUseLastResponse
-		}
-		return nil
-	}}
+	l.client = rulesClient(30 * time.Second)
 	l.restore(manual, log)
 	go func() {
 		for ctx.Err() == nil {
@@ -90,7 +84,7 @@ func (l *farestzList) refresh(ctx context.Context, manual routingProfile, log *s
 		log.Warn("список farestz повреждён, правила оставлены без изменений")
 		return false
 	}
-	if err := l.save(data); err != nil {
+	if err := saveRules(l.cache, data); err != nil {
 		log.Warn("список farestz обновлён только в памяти", "err", err)
 	}
 	l.current.Store(&p)
@@ -98,12 +92,12 @@ func (l *farestzList) refresh(ctx context.Context, manual routingProfile, log *s
 	return true
 }
 
-func (l *farestzList) save(data []byte) error {
-	dir := filepath.Dir(l.cache)
+func saveRules(cache string, data []byte) error {
+	dir := filepath.Dir(cache)
 	if err := os.MkdirAll(dir, 0700); err != nil {
 		return err
 	}
-	file, err := os.CreateTemp(dir, "farestz-*")
+	file, err := os.CreateTemp(dir, "rules-*")
 	if err != nil {
 		return err
 	}
@@ -112,7 +106,7 @@ func (l *farestzList) save(data []byte) error {
 	if err = errors.Join(err, file.Close()); err != nil {
 		return err
 	}
-	return os.Rename(file.Name(), l.cache)
+	return os.Rename(file.Name(), cache)
 }
 
 var domainLabel = regexp.MustCompile("^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$")
@@ -192,4 +186,14 @@ func (p routingProfile) withFarestz(data []byte) (routingProfile, error) {
 	slices.Sort(extra)
 	p.DirectDomains = append(p.DirectDomains, extra...)
 	return p, nil
+}
+
+func rulesClient(timeout time.Duration) *http.Client {
+	// Для внешних правил обязательна проверка TLS, заголовки подписок не передаются.
+	return &http.Client{Timeout: timeout, CheckRedirect: func(req *http.Request, via []*http.Request) error {
+		if req.URL.Scheme != "https" || len(via) >= 10 {
+			return http.ErrUseLastResponse
+		}
+		return nil
+	}}
 }

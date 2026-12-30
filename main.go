@@ -47,6 +47,12 @@ func run(c config, log *slog.Logger) error {
 			break
 		}
 	}
+	for _, p := range c.Profiles {
+		if !p.full {
+			f.podkop.start(ctx, p, c.GeoProfile.geoURLs, log)
+			break
+		}
+	}
 	h := newHandler(c, f, log)
 	var servers []*http.Server
 	if c.TLS {
@@ -103,6 +109,13 @@ func run(c config, log *slog.Logger) error {
 func newHandler(c config, f *fetcher, log *slog.Logger) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", healthz)
+	for _, p := range c.Profiles {
+		if !p.full {
+			mux.HandleFunc("GET /routing/podkop/domains.json", f.podkop.serve)
+			mux.HandleFunc("GET /routing/podkop/subnets.json", f.podkop.serve)
+			break
+		}
+	}
 	routing := http.StripPrefix("/routing/", http.FileServer(http.Dir(c.RoutingDir)))
 	mux.HandleFunc("GET /routing/", func(w http.ResponseWriter, r *http.Request) {
 		if strings.HasSuffix(r.URL.Path, "/") { // без списка файлов каталога
@@ -116,6 +129,21 @@ func newHandler(c config, f *fetcher, log *slog.Logger) http.Handler {
 		// В JSON-режиме id не уходит к источникам: без этой проверки подписку отдал бы любой адрес.
 		if !ok || (len(c.AllowedIDs) > 0 && !slices.Contains(c.AllowedIDs, id)) {
 			http.NotFound(w, r)
+			return
+		}
+		if r.URL.Query().Get("format") == "obhodiq" {
+			if len(c.Profiles) == 0 {
+				http.NotFound(w, r)
+				return
+			}
+			body := f.obhodiq(r.Context(), c)
+			if body == "" {
+				http.Error(w, "No configs available", http.StatusBadGateway)
+				return
+			}
+			w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+			w.Header().Set("Cache-Control", "no-store")
+			_, _ = w.Write([]byte(body))
 			return
 		}
 		body, ok := f.subscription(r.Context(), c, id)
