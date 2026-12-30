@@ -66,7 +66,7 @@ func TestSourceRouting(t *testing.T) {
 		}
 		BurstObservatory any
 	}
-	if err := json.Unmarshal(rec.Body.Bytes(), &servers); err != nil || len(servers) != 4 {
+	if err := json.Unmarshal(rec.Body.Bytes(), &servers); err != nil || len(servers) != 6 {
 		t.Fatalf("серверов %d, ошибка %v", len(servers), err)
 	}
 	if strings.Contains(rec.Body.String(), "old.example") {
@@ -95,8 +95,8 @@ func TestSourceRouting(t *testing.T) {
 		if s.Routing.DomainStrategy != "IPOnDemand" || last["network"] != "tcp,udp" || !strings.Contains(string(raw), "geoip:private") {
 			t.Errorf("стратегия %q, правила %s", s.Routing.DomainStrategy, raw)
 		}
-		if i >= 2 {
-			want := []string{"Германия", "Германия (2)"}[i-2]
+		if i >= 4 {
+			want := []string{"Германия", "Германия (2)"}[i-4]
 			if s.Remarks != want || last["outboundTag"] != direct || strings.Contains(string(raw), "geosite:ozon") ||
 				!strings.Contains(string(raw), "geosite:ru-blocked") || !strings.Contains(string(raw), "geoip:ru-blocked") ||
 				rules[len(rules)-2][key] != proxy {
@@ -110,8 +110,15 @@ func TestSourceRouting(t *testing.T) {
 			if domains[key] != proxy || !reflect.DeepEqual(domains["domain"], append(wantSelectiveSites(), "domain:onlyfans.com")) {
 				t.Errorf("неверный маршрут доменов через VPN: %v", domains)
 			}
+		} else if i >= 2 {
+			want := []string{"🛡️ Без правил · Германия", "🛡️ Без правил · Германия (2)"}[i-2]
+			bypass := rules[len(rules)-2]
+			if s.Remarks != want || last[key] != proxy || len(rules) != 4+i%2 ||
+				bypass["outboundTag"] != direct || !reflect.DeepEqual(bypass["ip"], []any{"geoip:private"}) {
+				t.Errorf("весь интернет через VPN: %v", s)
+			}
 		} else {
-			want := []string{"🛡️ Германия", "🛡️ Германия (2)"}[i]
+			want := []string{"🛡️ С правилами · Германия", "🛡️ С правилами · Германия (2)"}[i]
 			bypass := rules[len(rules)-2]
 			if s.Remarks != want || last[key] != proxy || strings.Contains(string(raw), "ru-blocked") ||
 				bypass["outboundTag"] != direct || !reflect.DeepEqual(bypass["ip"], []any{"geoip:private", "geoip:ru-whitelist"}) {
@@ -170,7 +177,8 @@ func TestRoutingIsolation(t *testing.T) {
 	c := routedConfig(t, "selective|"+down.URL+" "+plain.URL+" full|"+full.URL)
 	rec := get(t, newHandler(c, newFetcher(testLog), testLog), "/sub/id")
 	var profiles []map[string]any
-	if err := json.Unmarshal(rec.Body.Bytes(), &profiles); err != nil || len(profiles) != 2 || len(profiles[1]) != 1 || profiles[0]["remarks"] != "🛡️ Германия" {
+	if err := json.Unmarshal(rec.Body.Bytes(), &profiles); err != nil || len(profiles) != 3 || len(profiles[2]) != 1 ||
+		profiles[0]["remarks"] != "🛡️ С правилами · Германия" || profiles[1]["remarks"] != "🛡️ Без правил · Германия" {
 		t.Fatalf("смешаны профили источников: %s", rec.Body)
 	}
 }
@@ -201,7 +209,7 @@ func TestSingleBalancer(t *testing.T) {
 	var servers []struct {
 		Routing struct{ Rules []map[string]any }
 	}
-	if err := json.Unmarshal(rec.Body.Bytes(), &servers); err != nil || len(servers) != 1 {
+	if err := json.Unmarshal(rec.Body.Bytes(), &servers); err != nil || len(servers) != 2 {
 		t.Fatalf("серверов %d, ошибка %v", len(servers), err)
 	}
 	rules := servers[0].Routing.Rules

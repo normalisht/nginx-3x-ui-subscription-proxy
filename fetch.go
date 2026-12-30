@@ -197,7 +197,7 @@ func (f *fetcher) jsonSubscription(ctx context.Context, c config) (string, bool)
 	updated := f.farestz.current.Load()
 	var merged any
 	var auto autoGroups
-	var full, other []any
+	var full, allTraffic, other []any
 	n := 0
 	for i, raw := range f.fetchAll(ctx, c.External, c.ExternalHeaders, true) {
 		if raw == "" {
@@ -211,17 +211,18 @@ func (f *fetcher) jsonSubscription(ctx context.Context, c config) (string, bool)
 			continue
 		}
 		if len(c.Profiles) != 0 {
-			servers := f.routedServers(c, i, v, updated)
+			servers, copies := f.routedServers(c, i, v, updated)
 			if len(servers) == 0 {
 				continue
 			}
 			p, ok := c.Profiles[i]
 			if p.full {
 				full = append(full, servers...)
+				allTraffic = append(allTraffic, copies...)
 				continue
 			}
 			if ok {
-				auto.add(p, servers)
+				servers = auto.add(p, servers)
 			}
 			other = append(other, servers...)
 			continue
@@ -237,7 +238,11 @@ func (f *fetcher) jsonSubscription(ctx context.Context, c config) (string, bool)
 		if len(full) == 0 && len(other) == 0 {
 			return "", false
 		}
-		merged = append(full, auto.withProfiles(other)...)
+		sortByCountry(full)
+		sortByCountry(allTraffic)
+		sortByCountry(other)
+		profiles := append(full, auto.withProfiles(allTraffic)...)
+		merged = append(profiles, other...)
 	} else if n == 0 {
 		return "", false
 	}
@@ -256,28 +261,32 @@ func (f *fetcher) jsonSubscription(ctx context.Context, c config) (string, bool)
 
 // Одиночные конфигурации тоже собираем в массив: deepMerge двух объектов
 // смешал бы выходы и правила разных серверов.
-func (f *fetcher) routedServers(c config, index int, v any, updated *routingProfile) []any {
+func (f *fetcher) routedServers(c config, index int, v any, updated *routingProfile) (valid, allTraffic []any) {
 	servers, ok := v.([]any)
 	if !ok {
 		servers = []any{v}
 	}
 	profile, ok := c.Profiles[index]
 	if !ok {
-		return servers
+		return servers, nil
 	}
 	if profile.full && profile.FarestzEnabled && updated != nil {
 		profile = *updated
 	}
-	valid := servers[:0]
+	valid = servers[:0]
 	for _, server := range servers {
 		m, _ := server.(map[string]any)
-		if err := profile.apply(m); err != nil {
+		duplicate, err := profile.apply(m)
+		if err != nil {
 			f.log.Warn("не удалось применить маршрутизацию", "host", hostOf(c.External[index]), "err", err)
 			continue
 		}
 		valid = append(valid, server)
+		if duplicate != nil {
+			allTraffic = append(allTraffic, duplicate)
+		}
 	}
-	return valid
+	return valid, allTraffic
 }
 
 // deepMerge: списки склеиваются, объекты сливаются рекурсивно, в остальных случаях побеждает b.
