@@ -55,7 +55,7 @@ EXTERNAL_SUBSCRIPTIONS="selective|https://vpn.example/s/first full|https://vpn.e
    - Meta (Instagram, Facebook, WhatsApp), X (Twitter), LinkedIn, Signal, Notion, Spotify, Netflix, Reddit and TikTok.
    - Adult sites (`geosite:category-porn` and `domain:onlyfans.com`).
 
-2. [full](routing/full.json) prefixes names with 🛡️. Xray sends traffic to domains in `directDomains` directly. It then checks IPs against the mobile carrier allowlist (`geoip:ru-whitelist`) and routes matches directly too. Other internet traffic goes through the VPN. The list combines multiple carriers and may differ from your network's rules.
+2. [full](routing/full.json) creates two versions of each server. **🛡️ Без правил** sends all internet traffic through the VPN. In **🛡️ С правилами**, Xray sends traffic to domains in `directDomains` directly. It then checks IPs against the mobile carrier allowlist (`geoip:ru-whitelist`) and routes matches directly too. Other internet traffic goes through the VPN. The list combines multiple carriers and may differ from your network's rules.
 
    The following services are included in `directDomains`.
 
@@ -70,7 +70,7 @@ Prefixes work independently of `ROUTING_ENABLED`. The proxy replaces routing rul
 
 ### Domain updates for full
 
-With `farestzEnabled: true` in [full.json](routing/full.json), the proxy supplements the manual `directDomains` rules with domains from the [farestz list](https://github.com/farestz/whitelists/releases/latest/download/whitedomains.list). It fetches the list in the background at startup and every 6 hours thereafter. Only 🛡️ profiles receive new rules when the client next refreshes the subscription. No proxy restart is needed for feed updates.
+With `farestzEnabled: true` in [full.json](routing/full.json), the proxy supplements the manual `directDomains` rules with domains from the [farestz list](https://github.com/farestz/whitelists/releases/latest/download/whitedomains.list). It fetches the list in the background at startup and every 6 hours thereafter. Only **🛡️ С правилами** profiles receive new rules when the client next refreshes the subscription. No proxy restart is needed for feed updates.
 
 - The proxy accepts `DOMAIN-SUFFIX` rules, skips public suffixes and removes duplicates. The external list determines which additional domains bypass the VPN. It may differ from your carrier’s list.
 - Set `farestzExclude` to bare domain names such as `nspk.ru`. The proxy skips external rules for these domains, their subdomains and any parent domain that would include an excluded name. Manual rules (including `full:qr.nspk.ru`) and IP checks still apply.
@@ -82,12 +82,17 @@ Set `farestzEnabled: false` to disable both downloads and cached rules. Restart 
 
 The proxy groups standalone servers from `selective` sources by the country flag in each name. Servers without an unambiguous flag, chained connections, provider balancers, unprefixed sources and `full` sources are excluded from groups.
 
-1. All 🛡️ servers from `full` sources appear first, regardless of source order in `.env`.
-2. **⚡ Авто** and the country profiles using `selective` rules come next.
-3. The remaining original profiles follow in their existing order.
-4. **🌐 Авто · Весь трафик** and the 🌐 country profiles appear last. They send all internet traffic through the VPN, including the mobile carrier allowlist. Only local networks use a direct connection.
+1. All **🛡️ С правилами** servers from `full` sources appear first, regardless of source order in `.env`.
+2. **⚡ Авто · С правилами** and the country profiles labeled **С правилами** follow. They use `selective` rules.
+3. **🛡️ Без правил** copies of the `full` servers follow immediately, preserving the provider’s load balancing and failover.
+4. **🌐 Авто · Без правил** and the country profiles labeled **Без правил** come next. They send all internet traffic through the VPN, including the mobile carrier allowlist. Only local networks use a direct connection.
+5. The remaining original profiles appear last.
 
-Each country group includes all eligible connections for that country. Both global profiles use two connections per country in source order, preferring different addresses. If only one address is available, the proxy includes a second distinct configuration when available.
+Within each block, profiles without an unambiguous flag appear first, followed by countries in alphabetical order by Russian name. Profiles within a country retain their source order.
+
+Within a country, the proxy keeps the first of any identical standalone `selective` profiles, ignoring differences in name. Country groups include each VPN outbound only once, even when local inbounds differ. Distinct connections to the same address are preserved.
+
+Both global profiles use up to five connections per country. The proxy picks distinct addresses in source order, then fills any remaining slots with other connection configurations for those addresses.
 
 In the active profile, the client measures latency using `burstObservatory`. For new connections, `leastPing` picks the available server with the lowest latency. The first VPN server in the group serves as the fallback when no successful measurements are available.
 

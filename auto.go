@@ -1,10 +1,12 @@
 package main
 
 import (
+	"encoding/json"
 	"fmt"
 	"maps"
 	"reflect"
 	"regexp"
+	"slices"
 	"strings"
 
 	"golang.org/x/text/language"
@@ -21,6 +23,7 @@ type autoGroups struct {
 	selective routingProfile
 	countries []string
 	nodes     map[string][]autoNode
+	seen      map[string]bool
 }
 
 var countryFlag = regexp.MustCompile(`[🇦-🇿]{2}`)
@@ -80,63 +83,112 @@ func standaloneNode(server map[string]any) (autoNode, bool) {
 	return node, node.address != ""
 }
 
-func (g *autoGroups) add(p routingProfile, servers []any) {
+func (g *autoGroups) add(p routingProfile, servers []any) []any {
 	if g.nodes == nil {
 		g.selective = p
 		g.nodes = make(map[string][]autoNode)
+		g.seen = make(map[string]bool)
 	}
+	kept := servers[:0]
 	for _, raw := range servers {
 		server, _ := raw.(map[string]any)
 		name, _ := server["remarks"].(string)
 		country := autoCountry(name)
-		if country == "" {
-			continue
-		}
 		node, ok := standaloneNode(server)
-		if !ok {
+		if country == "" || !ok {
+			kept = append(kept, raw)
 			continue
 		}
-		if len(g.nodes[country]) == 0 {
+		// В обычном списке важны все настройки профиля, кроме названия внутри одной страны.
+		profile := maps.Clone(server)
+		profile["remarks"] = country
+		if key, err := json.Marshal(profile); err == nil {
+			if g.seen[string(key)] {
+				continue
+			}
+			g.seen[string(key)] = true
+		}
+		// В «Авто» одинаковые выходы должны проверяться один раз даже при разных входах.
+		nodes := g.nodes[country]
+		if len(nodes) == 0 {
 			g.countries = append(g.countries, country)
 		}
-		g.nodes[country] = append(g.nodes[country], node)
+		if !slices.ContainsFunc(nodes, func(n autoNode) bool {
+			return n.address == node.address && reflect.DeepEqual(n.outbound, node.outbound)
+		}) {
+			g.nodes[country] = append(nodes, node)
+		}
+		kept = append(kept, raw)
+	}
+	return kept
+}
+
+func compareCountries(a, b string) int {
+	// В названии группы первым стоит флаг, сортируем по русскому названию.
+	_, left, _ := strings.Cut(a, " ")
+	_, right, _ := strings.Cut(b, " ")
+	return strings.Compare(left, right)
+}
+
+func sortByCountry(servers []any) {
+	type entry struct {
+		country string
+		server  any
+	}
+	entries := make([]entry, len(servers))
+	for i, raw := range servers {
+		server, _ := raw.(map[string]any)
+		name, _ := server["remarks"].(string)
+		entries[i] = entry{autoCountry(name), raw}
+	}
+	slices.SortStableFunc(entries, func(a, b entry) int {
+		return compareCountries(a.country, b.country)
+	})
+	for i, e := range entries {
+		servers[i] = e.server
 	}
 }
 
-// Предпочитаем два разных адреса. Если адрес один, берём другой вариант подключения к нему.
-func countryPair(nodes []autoNode) []autoNode {
-	first := nodes[0]
-	pair := []autoNode{first}
-	for _, n := range nodes[1:] {
-		if !strings.EqualFold(n.address, first.address) {
-			return []autoNode{first, n}
+func globalCandidates(nodes []autoNode) []autoNode {
+	const limit = 5
+	selected := make([]autoNode, 0, limit)
+	var alternatives []autoNode
+	// Сначала разные адреса, затем отличающиеся варианты подключения к ним.
+	for _, n := range nodes {
+		if slices.ContainsFunc(selected, func(s autoNode) bool { return strings.EqualFold(s.address, n.address) }) {
+			if len(alternatives) < limit {
+				alternatives = append(alternatives, n)
+			}
+			continue
 		}
-		if len(pair) == 1 && !reflect.DeepEqual(first.outbound, n.outbound) {
-			pair = append(pair, n)
+		selected = append(selected, n)
+		if len(selected) == limit {
+			return selected
 		}
 	}
-	return pair
+	return append(selected, alternatives[:min(limit-len(selected), len(alternatives))]...)
 }
 
-func (g *autoGroups) withProfiles(original []any) []any {
+func (g *autoGroups) withProfiles(shields []any) []any {
 	if len(g.countries) == 0 {
-		return original
+		return shields
 	}
 	var global []autoNode
 	for _, country := range g.countries {
-		global = append(global, countryPair(g.nodes[country])...)
+		global = append(global, globalCandidates(g.nodes[country])...)
 	}
-	// В отличие от профиля со щитом, здесь нет исключений для белого списка операторов.
-	all := routingProfile{full: true, DNSServers: g.selective.DNSServers, DirectIPs: []string{"geoip:private"}}
-	result := make([]any, 0, len(original)+2*(len(g.countries)+1))
-	result = append(result, g.selective.autoProfile("⚡ Авто", global))
+	// Сортировка названий не должна менять резервный выход общего профиля.
+	slices.SortFunc(g.countries, compareCountries)
+	all := g.selective.allTraffic()
+	result := make([]any, 0, len(shields)+2*(len(g.countries)+1))
+	result = append(result, g.selective.autoProfile("⚡ Авто · С правилами", global))
 	for _, country := range g.countries {
-		result = append(result, g.selective.autoProfile(country+" · Авто", g.nodes[country]))
+		result = append(result, g.selective.autoProfile(country+" · Авто · С правилами", g.nodes[country]))
 	}
-	result = append(result, original...)
-	result = append(result, all.autoProfile("🌐 Авто · Весь трафик", global))
+	result = append(result, shields...)
+	result = append(result, all.autoProfile("🌐 Авто · Без правил", global))
 	for _, country := range g.countries {
-		result = append(result, all.autoProfile("🌐 "+country+" · Авто", g.nodes[country]))
+		result = append(result, all.autoProfile("🌐 "+country+" · Авто · Без правил", g.nodes[country]))
 	}
 	return result
 }

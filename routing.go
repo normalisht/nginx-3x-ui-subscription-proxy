@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"maps"
 	"os"
 	"path/filepath"
 	"strings"
@@ -123,24 +124,38 @@ func findExits(server, routing map[string]any) (exits, error) {
 	return e, nil
 }
 
-func (p routingProfile) apply(server map[string]any) error {
+func (p routingProfile) allTraffic() routingProfile {
+	return routingProfile{full: true, DNSServers: p.DNSServers, DirectIPs: []string{"geoip:private"}}
+}
+
+func (p routingProfile) apply(server map[string]any) (allTraffic map[string]any, err error) {
 	routing, _ := server["routing"].(map[string]any)
 	e, err := findExits(server, routing)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if routing == nil {
 		routing = map[string]any{}
 		server["routing"] = routing
 	}
 	p.setRules(server, routing, e)
-	if p.full {
-		name, _ := server["remarks"].(string)
-		if !strings.HasPrefix(name, "🛡") {
-			server["remarks"] = strings.TrimSpace("🛡️ " + name)
-		}
+	if !p.full {
+		return nil, nil
 	}
-	return nil
+	// Обоим вариантам нужны те же выходы и резервные балансировщики провайдера.
+	allTraffic = maps.Clone(server)
+	allRouting := maps.Clone(routing)
+	allTraffic["routing"] = allRouting
+	allTraffic["dns"] = maps.Clone(server["dns"].(map[string]any))
+	p.allTraffic().setRules(allTraffic, allRouting, e)
+	name, _ := server["remarks"].(string)
+	name = strings.TrimSpace(strings.TrimPrefix(strings.TrimPrefix(name, "🛡️"), "🛡"))
+	if name != "" {
+		name = " · " + name
+	}
+	server["remarks"] = "🛡️ С правилами" + name
+	allTraffic["remarks"] = "🛡️ Без правил" + name
+	return allTraffic, nil
 }
 
 func (p routingProfile) setRules(server, routing map[string]any, e exits) {

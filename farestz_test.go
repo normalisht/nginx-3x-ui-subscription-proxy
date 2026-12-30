@@ -54,14 +54,19 @@ func TestFarestzRefresh(t *testing.T) {
 		var result []struct {
 			Routing struct{ Rules []struct{ Domain []string } }
 		}
-		if err := json.Unmarshal(get(t, h, "/sub/id").Body.Bytes(), &result); err != nil || len(result) != 2 {
+		if err := json.Unmarshal(get(t, h, "/sub/id").Body.Bytes(), &result); err != nil || len(result) != 3 {
 			t.Fatalf("подписка: %v", err)
 		}
 		rules := result[0].Routing.Rules
 		if got := rules[len(rules)-3].Domain; !reflect.DeepEqual(got, slices.Concat(c.Profiles[0].DirectDomains, want)) {
 			t.Fatalf("домены full: %v", got)
 		}
-		if !slices.Equal(result[1].Routing.Rules[2].Domain, c.Profiles[1].ProxyDomains) {
+		for _, rule := range result[1].Routing.Rules {
+			if len(rule.Domain) != 0 {
+				t.Fatal("в копию без правил попали домены")
+			}
+		}
+		if !slices.Equal(result[2].Routing.Rules[2].Domain, c.Profiles[1].ProxyDomains) {
 			t.Fatal("изменились домены selective")
 		}
 	}
